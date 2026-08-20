@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+*.log
+data/
+runtime-data/
+
+# Local development and recovery data
+.backups/
+.runtime/
+data/gpu_inventory.json

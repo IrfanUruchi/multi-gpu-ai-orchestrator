@@ -1,0 +1,6 @@
+services:
+  control-plane:
+    gpus: all
+
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: "utility"

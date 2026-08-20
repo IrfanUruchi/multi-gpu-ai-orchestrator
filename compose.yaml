@@ -1,0 +1,92 @@
+name: multi-gpu-ai-orchestrator
+
+services:
+  control-plane:
+    image: "${MGAI_IMAGE:-multi-gpu-ai-orchestrator:v1.0.0}"
+    container_name: "${MGAI_CONTAINER_NAME:-mgai-control-plane}"
+
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:${MGAI_PORT:-8000}:8000"
+
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+
+      MGAI_UI_TITLE: "${MGAI_UI_TITLE:-Multi-GPU AI Orchestrator}"
+      MGAI_UI_REFRESH_SECONDS: "${MGAI_UI_REFRESH_SECONDS:-8}"
+
+      MGAI_GPU_INVENTORY_PATH: "/app/data/gpu_inventory.json"
+      MGAI_INTERNAL_BASE_URL: "http://127.0.0.1:8000"
+      MGAI_UPSTREAM_HOST: "host.docker.internal"
+      MGAI_LAUNCH_DEFAULT_GOAL: "${MGAI_LAUNCH_DEFAULT_GOAL:-balanced}"
+
+      MGAI_MODEL_DIRECTORIES: "${MGAI_MODEL_DIR};${MGAI_MODEL_DOWNLOAD_DIR}"
+      MGAI_MODEL_DOWNLOAD_DIR: "${MGAI_MODEL_DOWNLOAD_DIR}"
+      MGAI_MODEL_SCAN_ON_START: "${MGAI_MODEL_SCAN_ON_START:-1}"
+      MGAI_MODEL_SCAN_RECURSIVE: "${MGAI_MODEL_SCAN_RECURSIVE:-1}"
+
+      MGAI_HF_DOWNLOAD_STATE_PATH: "/app/data/huggingface_downloads.json"
+      MGAI_HF_AUTH_PATH: "/app/data/huggingface_auth.json"
+      MGAI_RUNTIME_PACK_STATE_PATH: "/app/data/runtime_pack_tasks.json"
+
+      MGAI_RECONCILER_ENABLED: "${MGAI_RECONCILER_ENABLED:-1}"
+      MGAI_RECONCILE_INTERVAL_SECONDS: "${MGAI_RECONCILE_INTERVAL_SECONDS:-5}"
+      MGAI_RECONCILE_HEALTH_TIMEOUT_SECONDS: "${MGAI_RECONCILE_HEALTH_TIMEOUT_SECONDS:-2}"
+
+      MGAI_HOST_PLATFORM: "${MGAI_HOST_PLATFORM:-}"
+
+      MGAI_API_KEY: "${MGAI_API_KEY:-}"
+      HF_TOKEN: "${HF_TOKEN:-}"
+
+      MGAI_CORS_ORIGINS: >-
+        ${MGAI_CORS_ORIGINS:-
+        http://localhost:3000,
+        http://127.0.0.1:3000,
+        http://localhost:8080,
+        http://127.0.0.1:8080}
+
+    volumes:
+      - type: volume
+        source: mgai-data
+        target: /app/data
+
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: "${MGAI_MODEL_DIR}"
+        target: "${MGAI_MODEL_DIR}"
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - type: bind
+        source: "${MGAI_MODEL_DOWNLOAD_DIR}"
+        target: "${MGAI_MODEL_DOWNLOAD_DIR}"
+        bind:
+          create_host_path: false
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "http://127.0.0.1:8000/health"
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
+
+volumes:
+  mgai-data:
+    name: "${MGAI_DATA_VOLUME:-mgai-data}"

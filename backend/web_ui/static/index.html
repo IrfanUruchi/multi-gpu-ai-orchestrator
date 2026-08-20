@@ -1,0 +1,1342 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1"
+    >
+    <meta
+        name="theme-color"
+        content="#0b0d12"
+    >
+    <meta
+        name="description"
+        content="Local AI inference control plane"
+    >
+    <title>Multi-GPU Orchestrator</title>
+    <link
+        rel="stylesheet"
+        href="./assets/app.css"
+    >
+</head>
+
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-symbol" aria-hidden="true">
+                    MG
+                </div>
+
+                <div class="brand-text">
+                    <strong>Multi-GPU</strong>
+                    <span>Inference control plane</span>
+                </div>
+            </div>
+
+            <nav class="navigation" aria-label="Application">
+                <button
+                    class="nav-button active"
+                    data-page="chat"
+                    type="button"
+                >
+                    <span class="nav-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M8 18.5 4.5 21v-4.2A8.2 8.2 0 0 1 3 12c0-4.4 4-8 9-8s9 3.6 9 8-4 8-9 8a10.8 10.8 0 0 1-4-.7Z"/>
+                        </svg>
+                    </span>
+                    <span>Chat</span>
+                </button>
+
+                <button
+                    class="nav-button"
+                    data-page="models"
+                    type="button"
+                >
+                    <span class="nav-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/>
+                            <path d="m4 12.5 8 4.5 8-4.5"/>
+                            <path d="m4 17.5 8 4.5 8-4.5"/>
+                        </svg>
+                    </span>
+                    <span>Models</span>
+                </button>
+
+                <button
+                    class="nav-button"
+                    data-page="runtime-packs"
+                    type="button"
+                >
+                    <span class="nav-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M5 7.5 12 3l7 4.5v9L12 21l-7-4.5v-9Z"/>
+                            <path d="m5 7.5 7 4.5 7-4.5M12 12v9"/>
+                            <path d="M8.5 5.2 15.5 9.7"/>
+                        </svg>
+                    </span>
+                    <span>Runtimes</span>
+                </button>
+
+
+                <button
+                    class="nav-button"
+                    data-page="instances"
+                    type="button"
+                >
+                    <span class="nav-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="6" rx="2"/>
+                            <rect x="3" y="14" width="18" height="6" rx="2"/>
+                            <path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/>
+                        </svg>
+                    </span>
+                    <span>Instances</span>
+                </button>
+
+                <button
+                    class="nav-button"
+                    data-page="launch"
+                    type="button"
+                >
+                    <span class="nav-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M14 4c2.9.5 5.5 3.1 6 6l-5.4 5.4-6-6L14 4Z"/>
+                            <path d="m8.6 9.4-3.8 1.1-1.8 2 5.1.9M14.6 15.4l-1 5.1 2-1.8 1-3.8"/>
+                            <path d="m8 16-3 3M7 13l4 4"/>
+                        </svg>
+                    </span>
+                    <span>Launch</span>
+                </button>
+
+                <button
+                    class="nav-button"
+                    data-page="dashboard"
+                    type="button"
+                >
+                    <span class="nav-symbol" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <rect x="3" y="3" width="7" height="7" rx="2"/>
+                            <rect x="14" y="3" width="7" height="7" rx="2"/>
+                            <rect x="3" y="14" width="7" height="7" rx="2"/>
+                            <rect x="14" y="14" width="7" height="7" rx="2"/>
+                        </svg>
+                    </span>
+                    <span>Overview</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-status">
+                    <span
+                        id="sidebar-status-dot"
+                        class="status-dot connecting"
+                    ></span>
+
+                    <div>
+                        <strong id="sidebar-status-text">
+                            Connecting
+                        </strong>
+                        <span>Local control plane</span>
+                    </div>
+                </div>
+
+                <a
+                    href="/docs"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    API docs
+                </a>
+            </div>
+        </aside>
+
+        <main class="content">
+            <header class="header">
+                <div class="header-copy">
+                    <p id="page-context">Inference</p>
+                    <h1 id="page-title">Chat</h1>
+                </div>
+
+                <div class="header-actions">
+                    <div
+                        id="connection-chip"
+                        class="connection-chip connecting"
+                    >
+                        <span></span>
+                        <strong>Connecting</strong>
+                    </div>
+
+                    <button
+                        id="refresh-button"
+                        class="icon-button"
+                        type="button"
+                        aria-label="Refresh live state"
+                        title="Refresh"
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M20 6v5h-5"/>
+                            <path d="M4 18v-5h5"/>
+                            <path d="M18.5 9A7 7 0 0 0 6.8 6.4L4 11M20 13l-2.8 4.6A7 7 0 0 1 5.5 15"/>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <section
+                id="page-chat"
+                class="page active"
+                data-page-panel="chat"
+            >
+                <section class="chat-shell history-collapsed">
+                    <button
+                        id="chat-history-scrim"
+                        class="chat-history-scrim"
+                        type="button"
+                        aria-label="Close conversation history"
+                        hidden
+                    ></button>
+
+                    <aside
+                        id="chat-history-panel"
+                        class="chat-history-panel"
+                        aria-label="Conversation history"
+                    >
+                        <div class="chat-history-header">
+                            <div>
+                                <strong>Conversations</strong>
+                                <span>Saved on this device</span>
+                            </div>
+
+                            <button
+                                id="new-chat-button"
+                                class="icon-button"
+                                type="button"
+                                title="New conversation"
+                                aria-label="New conversation"
+                            >
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M12 5v14M5 12h14"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div
+                            id="chat-history-list"
+                            class="chat-history-list"
+                        ></div>
+                    </aside>
+
+                    <div class="chat-main">
+                        <header class="chat-header">
+                            <div class="chat-header-primary">
+                                <button
+                                    id="chat-history-button"
+                                    class="tool-button"
+                                    type="button"
+                                    aria-label="Open conversation history"
+                                    title="Conversation history"
+                                >
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                                        <path d="M3 3v5h5M12 7v5l3 2"/>
+                                    </svg>
+                                </button>
+
+                                <button
+                                    id="chat-model-trigger"
+                                    class="model-trigger"
+                                    type="button"
+                                    aria-haspopup="dialog"
+                                    aria-expanded="false"
+                                >
+                                    <span
+                                        id="chat-model-trigger-dot"
+                                        class="model-trigger-dot idle"
+                                    ></span>
+
+                                    <span class="model-trigger-copy">
+                                        <strong id="chat-model-trigger-label">
+                                            Choose a model
+                                        </strong>
+                                        <small id="chat-model-trigger-meta">
+                                            Nothing is running
+                                        </small>
+                                    </span>
+
+                                    <svg
+                                        class="model-trigger-chevron"
+                                        viewBox="0 0 24 24"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="m8 10 4 4 4-4"/>
+                                    </svg>
+                                </button>
+
+                                <label
+                                    class="visually-hidden"
+                                    for="chat-model"
+                                >
+                                    Active model
+                                </label>
+
+                                <select
+                                    id="chat-model"
+                                    class="visually-hidden"
+                                    tabindex="-1"
+                                    aria-hidden="true"
+                                >
+                                    <option value="">
+                                        No active model
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="chat-header-actions">
+                                <div
+                                    id="chat-metrics"
+                                    class="chat-metrics"
+                                    aria-label="Generation metrics"
+                                >
+                                    <span>
+                                        <small>TTFT</small>
+                                        <strong id="metric-ttft">—</strong>
+                                    </span>
+
+                                    <span>
+                                        <small>Speed</small>
+                                        <strong id="metric-speed">—</strong>
+                                    </span>
+                                </div>
+
+                                <button
+                                    id="chat-settings-button"
+                                    class="tool-button"
+                                    type="button"
+                                    aria-label="Generation settings"
+                                    title="Generation settings"
+                                >
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M4 6h8M16 6h4M4 12h3M11 12h9M4 18h10M18 18h2"/>
+                                        <circle cx="14" cy="6" r="2"/>
+                                        <circle cx="9" cy="12" r="2"/>
+                                        <circle cx="16" cy="18" r="2"/>
+                                    </svg>
+                                </button>
+
+                                <button
+                                    id="chat-stop-button"
+                                    class="button danger"
+                                    type="button"
+                                    hidden
+                                >
+                                    Stop
+                                </button>
+                            </div>
+                        </header>
+
+                        <div
+                            id="chat-model-summary"
+                            class="chat-model-summary"
+                            hidden
+                        ></div>
+
+                        <div
+                            id="chat-messages"
+                            class="chat-messages"
+                        ></div>
+
+                        <footer class="chat-composer-wrap">
+                            <div class="chat-composer">
+                                <textarea
+                                    id="chat-input"
+                                    rows="1"
+                                    placeholder="Choose a model to start chatting"
+                                    aria-label="Message"
+                                ></textarea>
+
+                                <div class="composer-footer">
+                                    <button
+                                        class="composer-settings"
+                                        type="button"
+                                        data-open-chat-settings
+                                        aria-label="Open generation settings"
+                                        title="Generation settings"
+                                    >
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>
+                                            <circle cx="12" cy="12" r="3"/>
+                                        </svg>
+                                    </button>
+
+                                    <span>
+                                        Enter to send · Shift+Enter for a new line
+                                    </span>
+
+                                    <button
+                                        id="chat-send-button"
+                                        class="send-button"
+                                        type="button"
+                                        disabled
+                                        aria-label="Send message"
+                                    >
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="m4 4 16 8-16 8 3-8-3-8Z"/>
+                                            <path d="M7 12h13"/>
+                                        </svg>
+                                        <span>Send</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </footer>
+                    </div>
+                </section>
+            </section>
+
+            <section
+                id="page-models"
+                class="page"
+                data-page-panel="models"
+            >
+                <div class="page-intro">
+                    <div>
+                        <h2>Model library</h2>
+                        <p>
+                            Local GGUF models discovered by the registry.
+                        </p>
+                    </div>
+
+                    <div class="page-intro-actions">
+                        <button
+                            id="huggingface-button"
+                            class="button primary"
+                            type="button"
+                        >
+                            Download from Hugging Face
+                        </button>
+
+                        <button
+                            id="scan-models-button"
+                            class="button secondary"
+                            type="button"
+                        >
+                            Scan folders
+                        </button>
+                    </div>
+                </div>
+
+                <div class="page-toolbar">
+                    <label class="search-control">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7"/>
+                            <path d="m16 16 4 4"/>
+                        </svg>
+
+                        <input
+                            id="model-search"
+                            type="search"
+                            placeholder="Search models"
+                            autocomplete="off"
+                        >
+                    </label>
+
+                    <select
+                        id="model-filter"
+                        class="select-control"
+                        aria-label="Filter models"
+                    >
+                        <option value="all">All models</option>
+                        <option value="available">Available</option>
+                        <option value="missing">Missing</option>
+                        <option value="error">Error</option>
+                    </select>
+                </div>
+
+                <div
+                    id="model-list"
+                    class="model-list"
+                ></div>
+            </section>
+
+            <section
+                id="page-runtime-packs"
+                class="page runtime-packs-page"
+                data-page-panel="runtime-packs"
+            >
+                <section class="runtime-packs-hero">
+                    <div class="runtime-packs-hero-copy">
+                        <div class="runtime-packs-kicker">
+                            <span class="runtime-packs-kicker-dot"></span>
+                            On-demand runtime architecture
+                        </div>
+
+                        <h2>
+                            Install only the inference stack
+                            this machine actually needs.
+                        </h2>
+
+                        <p>
+                            The control plane stays lightweight and
+                            Torch-free. CUDA, ROCm, Intel, CPU, and
+                            native Metal workers remain isolated packs
+                            and are never installed automatically.
+                        </p>
+                    </div>
+
+                    <div
+                        id="runtime-packs-primary-action"
+                        class="runtime-packs-primary-action"
+                    ></div>
+                </section>
+
+                <section class="runtime-host-panel">
+                    <div class="runtime-host-identity">
+                        <div class="runtime-host-icon" aria-hidden="true">
+                            HW
+                        </div>
+
+                        <div>
+                            <span>Detected host</span>
+                            <strong id="runtime-host-name">
+                                Detecting hardware…
+                            </strong>
+                            <small id="runtime-host-detail">
+                                Reading platform and Docker capabilities.
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="runtime-host-actions">
+                        <button
+                            id="runtime-packs-toggle-incompatible"
+                            class="button secondary"
+                            type="button"
+                            aria-pressed="false"
+                        >
+                            Show other systems
+                        </button>
+
+                        <button
+                            id="runtime-packs-refresh"
+                            class="button secondary"
+                            type="button"
+                        >
+                            Refresh
+                        </button>
+                    </div>
+                </section>
+
+                <section class="runtime-packs-summary" aria-label="Runtime summary">
+                    <article>
+                        <span>Installed packs</span>
+                        <strong id="runtime-pack-installed-count">—</strong>
+                        <small>Shared Docker image layers</small>
+                    </article>
+
+                    <article>
+                        <span>Runtime storage</span>
+                        <strong id="runtime-pack-storage">—</strong>
+                        <small>Models are stored separately</small>
+                    </article>
+
+                    <article>
+                        <span>Compatible choices</span>
+                        <strong id="runtime-pack-compatible-count">—</strong>
+                        <small>Nothing installs automatically</small>
+                    </article>
+                </section>
+
+                <div
+                    id="runtime-pack-task-strip"
+                    class="runtime-pack-task-strip"
+                    hidden
+                ></div>
+
+                <div
+                    id="runtime-packs-content"
+                    class="runtime-packs-content"
+                    aria-live="polite"
+                >
+                    <div class="runtime-packs-loading">
+                        <span></span>
+                        Reading the runtime catalog…
+                    </div>
+                </div>
+            </section>
+
+
+            <section
+                id="page-instances"
+                class="page"
+                data-page-panel="instances"
+            >
+                <div class="page-intro">
+                    <div>
+                        <h2>Runtime instances</h2>
+                        <p>
+                            Start, stop, inspect, and clean managed inference services.
+                        </p>
+                    </div>
+
+                    <button
+                        class="button primary"
+                        data-navigate="launch"
+                        type="button"
+                    >
+                        Launch model
+                    </button>
+                </div>
+
+                <div class="page-toolbar instances-toolbar">
+                    <div
+                        id="runtime-filters"
+                        class="runtime-filters"
+                    >
+                        <button
+                            class="runtime-filter active"
+                            data-runtime-filter="active"
+                            type="button"
+                        >
+                            Active
+                        </button>
+
+                        <button
+                            class="runtime-filter"
+                            data-runtime-filter="stopped"
+                            type="button"
+                        >
+                            Stopped
+                        </button>
+
+                        <button
+                            class="runtime-filter"
+                            data-runtime-filter="all"
+                            type="button"
+                        >
+                            All
+                        </button>
+                    </div>
+
+                    <button
+                        id="clean-stale-button"
+                        class="button secondary"
+                        type="button"
+                    >
+                        Remove stale
+                    </button>
+                </div>
+
+                <div
+                    id="instance-list"
+                    class="instance-list"
+                ></div>
+            </section>
+
+            <section
+                id="page-launch"
+                class="page"
+                data-page-panel="launch"
+            >
+                <div class="page-intro">
+                    <div>
+                        <h2>Configure a runtime</h2>
+                        <p>
+                            Override the automatic planner only when you need precise control.
+                        </p>
+                    </div>
+
+                    <span class="planner-chip">Planner v2</span>
+                </div>
+
+                <div class="launch-layout">
+                    <section class="surface launch-form-surface">
+                        <form id="launch-form">
+                            <div class="launch-primary">
+                                <label class="field">
+                                    <span>Model</span>
+                                    <select
+                                        id="launch-model"
+                                        required
+                                    ></select>
+                                </label>
+
+                                <div class="field-group">
+                                    <span class="field-title">
+                                        Performance goal
+                                    </span>
+
+                                    <div
+                                        id="launch-goal-options"
+                                        class="segmented-options"
+                                    >
+                                        <button
+                                            class="segment active"
+                                            data-goal="balanced"
+                                            type="button"
+                                        >
+                                            <strong>Balanced</strong>
+                                            <small>Recommended</small>
+                                        </button>
+
+                                        <button
+                                            class="segment"
+                                            data-goal="capacity"
+                                            type="button"
+                                        >
+                                            <strong>Capacity</strong>
+                                            <small>Larger context</small>
+                                        </button>
+
+                                        <button
+                                            class="segment"
+                                            data-goal="throughput"
+                                            type="button"
+                                        >
+                                            <strong>Throughput</strong>
+                                            <small>Lower latency</small>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <details
+                                id="advanced-launch-options"
+                                class="advanced-options"
+                            >
+                                <summary>
+                                    Configure GPUs and runtime
+                                </summary>
+
+                                <div class="advanced-content">
+                                    <div class="field-group">
+                                        <span class="field-title">
+                                            GPU strategy
+                                        </span>
+
+                                        <div
+                                            id="gpu-mode-options"
+                                            class="segmented-options"
+                                        >
+                                            <button
+                                                class="segment active"
+                                                data-gpu-mode="auto"
+                                                type="button"
+                                            >
+                                                <strong>Automatic</strong>
+                                                <small>Planner decides</small>
+                                            </button>
+
+                                            <button
+                                                class="segment"
+                                                data-gpu-mode="single"
+                                                type="button"
+                                            >
+                                                <strong>Single GPU</strong>
+                                                <small>Force one device</small>
+                                            </button>
+
+                                            <button
+                                                class="segment"
+                                                data-gpu-mode="multi"
+                                                type="button"
+                                            >
+                                                <strong>Multi-GPU</strong>
+                                                <small>Force sharding</small>
+                                            </button>
+                                        </div>
+
+                                        <div
+                                            id="gpu-device-options"
+                                            class="gpu-device-options"
+                                        ></div>
+                                    </div>
+
+                                    <div class="advanced-grid">
+                                        <label class="field">
+                                            <span>Context length</span>
+                                            <input
+                                                id="launch-context"
+                                                type="number"
+                                                min="128"
+                                                max="1048576"
+                                                placeholder="Automatic"
+                                            >
+                                        </label>
+
+                                        <label class="field">
+                                            <span>Host port</span>
+                                            <input
+                                                id="launch-port"
+                                                type="number"
+                                                min="1024"
+                                                max="65535"
+                                                placeholder="Automatic"
+                                            >
+                                        </label>
+
+                                        <label class="field full-width">
+                                            <span>Conflict policy</span>
+                                            <select id="launch-conflict-policy">
+                                                <option value="replace">
+                                                    Stop conflicting runtime
+                                                </option>
+                                                <option value="fail">
+                                                    Fail without changes
+                                                </option>
+                                                <option value="coexist">
+                                                    Attempt coexistence
+                                                </option>
+                                            </select>
+                                        </label>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <div class="form-actions">
+                                <button
+                                    id="preview-plan-button"
+                                    class="button secondary"
+                                    type="button"
+                                >
+                                    Preview plan
+                                </button>
+
+                                <button
+                                    id="launch-button"
+                                    class="button primary"
+                                    type="submit"
+                                >
+                                    Launch model
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="surface plan-surface">
+                        <div class="section-header">
+                            <div>
+                                <h2>Execution plan</h2>
+                                <p>
+                                    Verified resources and runtime configuration.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div
+                            id="plan-preview"
+                            class="empty-state"
+                        >
+                            <span class="empty-icon" aria-hidden="true">
+                                ◌
+                            </span>
+                            <strong>Preview when needed</strong>
+                            <p>
+                                Automatic launch does not require a manual preview.
+                            </p>
+                        </div>
+                    </section>
+                </div>
+            </section>
+
+            <section
+                id="page-dashboard"
+                class="page"
+                data-page-panel="dashboard"
+            >
+                <section
+                    id="guided-setup-panel"
+                    class="guided-setup-panel checking"
+                    aria-live="polite"
+                >
+                    <div class="guided-setup-loading">
+                        <span aria-hidden="true"></span>
+                        Checking system readiness…
+                    </div>
+                </section>
+
+                <div
+                    id="dashboard-summary"
+                    class="summary-grid"
+                ></div>
+
+                <div class="dashboard-layout">
+                    <section class="surface">
+                        <div class="section-header">
+                            <div>
+                                <h2>Hardware</h2>
+                                <p>
+                                    Detected accelerators and planner capacity.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div
+                            id="dashboard-gpus"
+                            class="gpu-list"
+                        ></div>
+                    </section>
+
+                    <section class="surface">
+                        <div class="section-header">
+                            <div>
+                                <h2>Serving</h2>
+                                <p>
+                                    Models currently exposed through the gateway.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div
+                            id="dashboard-serving"
+                            class="serving-list"
+                        ></div>
+                    </section>
+                </div>
+
+                <section class="surface">
+                    <div class="section-header">
+                        <div>
+                            <h2>Recent instances</h2>
+                            <p>
+                                Current and recently managed runtimes.
+                            </p>
+                        </div>
+
+                        <button
+                            class="text-button"
+                            data-navigate="instances"
+                            type="button"
+                        >
+                            View all
+                        </button>
+                    </div>
+
+                    <div
+                        id="dashboard-instances"
+                        class="data-list"
+                    ></div>
+                </section>
+            </section>
+        </main>
+    </div>
+
+    <div
+        id="model-command-overlay"
+        class="model-command-overlay"
+        hidden
+    >
+        <section
+            id="model-command"
+            class="model-command"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="model-command-title"
+        >
+            <header class="model-command-header">
+                <div>
+                    <span>Model switcher</span>
+                    <h2 id="model-command-title">
+                        Choose a model
+                    </h2>
+                </div>
+
+                <button
+                    id="model-command-close"
+                    class="icon-button"
+                    type="button"
+                    aria-label="Close model switcher"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m6 6 12 12M18 6 6 18"/>
+                    </svg>
+                </button>
+            </header>
+
+            <label class="model-command-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m16 16 4 4"/>
+                </svg>
+
+                <input
+                    id="chat-model-search"
+                    type="search"
+                    placeholder="Search running and available models"
+                    autocomplete="off"
+                >
+            </label>
+
+            <div
+                id="chat-model-command-list"
+                class="model-command-list"
+            ></div>
+
+            <button
+                id="chat-huggingface-button"
+                class="model-command-hub"
+                type="button"
+            >
+                <span class="model-command-hub-icon">HF</span>
+
+                <span>
+                    <strong>Download a new model</strong>
+                    <small>
+                        Browse GGUF files from Hugging Face
+                    </small>
+                </span>
+
+                <span aria-hidden="true">→</span>
+            </button>
+
+            <div
+                id="chat-model-confirm"
+                class="model-command-confirm"
+                hidden
+            >
+                <div>
+                    <span>Ready to load</span>
+                    <strong id="chat-model-confirm-name">
+                        Model
+                    </strong>
+                    <small id="chat-model-confirm-meta"></small>
+                </div>
+
+                <div class="model-command-confirm-actions">
+                    <button
+                        id="chat-model-configure"
+                        class="button secondary"
+                        type="button"
+                    >
+                        Configure
+                    </button>
+
+                    <button
+                        id="chat-model-auto-launch"
+                        class="button primary"
+                        type="button"
+                    >
+                        Launch automatically
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div
+        id="huggingface-overlay"
+        class="huggingface-overlay"
+        hidden
+    >
+        <section
+            class="huggingface-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="huggingface-title"
+        >
+            <header class="huggingface-header">
+                <div>
+                    <span>Model downloads</span>
+
+                    <h2 id="huggingface-title">
+                        Hugging Face
+                    </h2>
+
+                    <p>
+                        Inspect a model repository, choose a GGUF
+                        file, and add it directly to the local library.
+                    </p>
+                </div>
+
+                <button
+                    id="huggingface-close"
+                    class="icon-button"
+                    type="button"
+                    aria-label="Close Hugging Face downloads"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m6 6 12 12M18 6 6 18"/>
+                    </svg>
+                </button>
+            </header>
+
+            <div class="huggingface-body">
+                <form
+                    id="huggingface-repository-form"
+                    class="huggingface-repository-form"
+                >
+                    <label class="field">
+                        <span>Repository</span>
+
+                        <input
+                            id="huggingface-repository"
+                            type="text"
+                            placeholder="Irfanuruchi/qwen2.5-32b-buildeng-GGUF-Q4_K_M"\n                            value="Irfanuruchi/qwen2.5-32b-buildeng-GGUF-Q4_K_M"
+                            autocomplete="off"
+                            required
+                        >
+                    </label>
+
+                    <label class="field revision-field">
+                        <span>Revision</span>
+
+                        <input
+                            id="huggingface-revision"
+                            type="text"
+                            value="main"
+                            autocomplete="off"
+                            required
+                        >
+                    </label>
+
+                    <button
+                        id="huggingface-inspect"
+                        class="button primary"
+                        type="submit"
+                    >
+                        Inspect repository
+                    </button>
+                </form>
+
+                <section class="huggingface-auth-panel">
+                    <div class="huggingface-auth-summary">
+                        <div class="huggingface-auth-icon">
+                            HF
+                        </div>
+
+                        <div class="huggingface-auth-copy">
+                            <span>Authentication</span>
+
+                            <strong id="huggingface-auth-title">
+                                Checking token…
+                            </strong>
+
+                            <small id="huggingface-auth-description">
+                                Public repositories work without a token.
+                            </small>
+                        </div>
+
+                        <button
+                            id="huggingface-auth-toggle"
+                            class="button secondary"
+                            type="button"
+                        >
+                            Configure token
+                        </button>
+                    </div>
+
+                    <form
+                        id="huggingface-auth-form"
+                        class="huggingface-auth-form"
+                        hidden
+                    >
+                        <label class="field huggingface-token-field">
+                            <span>Hugging Face access token</span>
+
+                            <div class="huggingface-token-input">
+                                <input
+                                    id="huggingface-token"
+                                    type="password"
+                                    placeholder="hf_••••••••••••••••"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                >
+
+                                <button
+                                    id="huggingface-token-visibility"
+                                    class="text-button"
+                                    type="button"
+                                >
+                                    Show
+                                </button>
+                            </div>
+                        </label>
+
+                        <div class="huggingface-auth-actions">
+                            <button
+                                id="huggingface-token-clear"
+                                class="button secondary"
+                                type="button"
+                                disabled
+                            >
+                                Remove saved token
+                            </button>
+
+                            <button
+                                id="huggingface-token-save"
+                                class="button primary"
+                                type="submit"
+                            >
+                                Save token
+                            </button>
+                        </div>
+                    </form>
+
+                    <div
+                        id="huggingface-auth-note"
+                        class="huggingface-auth-note"
+                    >
+                        The token is stored only in the persistent
+                        local control-plane data volume. It is never
+                        returned to the browser after saving.
+                    </div>
+                </section>
+
+                <section
+                    id="huggingface-repository-result"
+                    class="huggingface-repository-result"
+                    hidden
+                >
+                    <div class="huggingface-result-header">
+                        <div>
+                            <span>Repository</span>
+                            <strong id="huggingface-result-name">
+                                —
+                            </strong>
+                        </div>
+
+                        <span
+                            id="huggingface-result-count"
+                            class="badge"
+                        >
+                            0 GGUF files
+                        </span>
+                    </div>
+
+                    <div
+                        id="huggingface-file-list"
+                        class="huggingface-file-list"
+                    ></div>
+                </section>
+
+                <section class="huggingface-downloads">
+                    <div class="huggingface-downloads-header">
+                        <div>
+                            <span>Download queue</span>
+                            <strong>Local models</strong>
+                        </div>
+
+                        <button
+                            id="huggingface-refresh-downloads"
+                            class="text-button"
+                            type="button"
+                        >
+                            Refresh
+                        </button>
+                    </div>
+
+                    <div
+                        id="huggingface-download-list"
+                        class="huggingface-download-list"
+                    ></div>
+                </section>
+            </div>
+        </section>
+    </div>
+
+    <div
+        id="drawer-overlay"
+        class="drawer-overlay"
+        hidden
+    ></div>
+
+    <aside
+        id="chat-settings-drawer"
+        class="settings-drawer"
+        aria-hidden="true"
+    >
+        <div class="drawer-header">
+            <div>
+                <p>Chat controls</p>
+                <h2>Generation settings</h2>
+            </div>
+
+            <button
+                id="close-settings-button"
+                class="icon-button"
+                type="button"
+                aria-label="Close settings"
+            >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"/>
+                </svg>
+            </button>
+        </div>
+
+        <label class="field">
+            <span>System prompt</span>
+            <textarea
+                id="chat-system-prompt"
+                rows="7"
+                placeholder="Optional instructions for the model"
+            ></textarea>
+        </label>
+
+        <label class="field">
+            <span class="field-between">
+                Temperature
+                <strong id="temperature-value">0.7</strong>
+            </span>
+
+            <input
+                id="chat-temperature"
+                type="range"
+                min="0"
+                max="2"
+                step="0.1"
+                value="0.7"
+            >
+        </label>
+
+        <label class="field">
+            <span>Maximum output tokens</span>
+            <input
+                id="chat-max-tokens"
+                type="number"
+                min="1"
+                max="32768"
+                value="512"
+            >
+        </label>
+
+        <button
+            id="clear-chat-button"
+            class="button secondary full-button"
+            type="button"
+        >
+            Clear conversation
+        </button>
+    </aside>
+
+    <div
+        id="modal-overlay"
+        class="modal-overlay"
+        hidden
+    >
+        <div class="modal">
+            <header>
+                <h2 id="modal-title">Details</h2>
+                <button
+                    id="modal-close-button"
+                    class="icon-button"
+                    type="button"
+                    aria-label="Close"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m6 6 12 12M18 6 6 18"/>
+                    </svg>
+                </button>
+            </header>
+
+            <pre id="modal-content"></pre>
+        </div>
+    </div>
+
+    <div
+        id="toast-container"
+        class="toast-container"
+    ></div>
+
+    <script src="./assets/app.js"></script>
+</body>
+</html>

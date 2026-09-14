@@ -1,0 +1,427 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(
+    cd "$(dirname "${BASH_SOURCE[0]}")"
+    pwd
+)"
+
+cd "$ROOT"
+
+compose() {
+    docker compose \
+        --project-directory "$ROOT" \
+        -f "$ROOT/compose.yaml" \
+        "$@"
+}
+
+detect_torch_requirement() {
+    # GPU frameworks belong to managed runtime
+    # containers, never the control plane.
+    echo 0
+}
+
+wait_until_ready() {
+    local port
+    port="$(
+        awk -F= '
+            $1 == "MGAI_PORT" {
+                print $2
+            }
+        ' .env 2>/dev/null \
+        | tail -n 1
+    )"
+
+    port="${port:-8000}"
+
+    for _ in $(seq 1 60); do
+        if curl -fsS \
+            "http://127.0.0.1:${port}/health" \
+            >/dev/null 2>&1
+        then
+            echo "✅ Control plane is healthy"
+            return 0
+        fi
+
+        sleep 1
+    done
+
+    echo "❌ Control plane did not become healthy"
+    compose logs --tail=200 control-plane
+    return 1
+}
+
+show_connections() {
+    local port
+    port="$(
+        awk -F= '
+            $1 == "MGAI_PORT" {
+                print $2
+            }
+        ' .env 2>/dev/null \
+        | tail -n 1
+    )"
+
+    port="${port:-8000}"
+
+    echo
+    echo "Multi-GPU AI Orchestrator"
+    echo
+    echo "Dashboard/API:"
+    echo "  http://127.0.0.1:${port}"
+    echo
+    echo "OpenAI-compatible base URL:"
+    echo "  http://127.0.0.1:${port}/v1"
+    echo
+    echo "Models:"
+    echo "  http://127.0.0.1:${port}/v1/models"
+    echo
+    echo "OpenAPI:"
+    echo "  http://127.0.0.1:${port}/openapi.json"
+    echo
+    echo "Swagger:"
+    echo "  http://127.0.0.1:${port}/docs"
+}
+
+case "${1:-help}" in
+    install)
+        echo "🔥 Building appliance..."
+        MGAI_INSTALL_TORCH="$(
+            detect_torch_requirement
+        )" compose build --pull
+
+        echo "🚀 Starting appliance..."
+        compose up -d
+
+        wait_until_ready
+        show_connections
+        ;;
+
+    start)
+        compose up -d
+        wait_until_ready
+        show_connections
+        ;;
+
+    stop)
+        compose stop
+        ;;
+
+    down)
+        compose down
+        ;;
+
+    restart)
+        compose restart control-plane
+        wait_until_ready
+        ;;
+
+    update)
+        MGAI_INSTALL_TORCH="$(
+            detect_torch_requirement
+        )" compose build --pull
+        compose up -d
+        wait_until_ready
+        ;;
+
+    status)
+        compose ps
+        show_connections
+        ;;
+
+    logs)
+        compose logs -f \
+            --tail="${2:-200}" \
+            control-plane
+        ;;
+
+    test)
+        port="$(
+            awk -F= '
+                $1 == "MGAI_PORT" {
+                    print $2
+                }
+            ' .env 2>/dev/null \
+            | tail -n 1
+        )"
+
+        port="${port:-8000}"
+
+        echo "Testing health..."
+        curl -fsS \
+            "http://127.0.0.1:${port}/health" \
+            | python3 -m json.tool
+
+        echo
+        echo "Testing compatibility information..."
+        curl -fsS \
+            "http://127.0.0.1:${port}/api/v1/compatibility" \
+            | python3 -m json.tool
+
+        echo
+        echo "Testing model catalog..."
+        curl -fsS \
+            "http://127.0.0.1:${port}/v1/models" \
+            | python3 -m json.tool
+        ;;
+
+    doctor)
+        echo "Docker:"
+        docker version \
+            --format \
+            '  Client {{.Client.Version}} / Server {{.Server.Version}}'
+
+        echo
+        echo "Compose:"
+        docker compose version
+
+        echo
+        echo "NVIDIA:"
+        if command -v nvidia-smi >/dev/null 2>&1; then
+            nvidia-smi \
+                --query-gpu=name,uuid,memory.total \
+                --format=csv,noheader
+        else
+            echo "  nvidia-smi not found on host"
+        fi
+
+        echo
+        echo "Docker socket:"
+        if [[ -S /var/run/docker.sock ]]; then
+            echo "  available"
+        else
+            echo "  unavailable"
+        fi
+
+        echo
+        compose ps
+        ;;
+
+    shell)
+        compose exec control-plane bash
+        ;;
+
+    e2e-fresh-launch)
+        python3 scripts/fresh_launch_e2e.py
+        ;;
+
+    chat)
+        port="$(
+            awk -F= '
+                $1 == "MGAI_PORT" {
+                    gsub(/"/, "", $2)
+                    print $2
+                }
+            ' .env 2>/dev/null \
+            | tail -n 1
+        )"
+
+        port="${port:-8000}"
+        url="http://127.0.0.1:${port}/ui/#chat"
+
+        echo
+        echo "Chat Playground:"
+        echo "  ${url}"
+        echo
+
+        if command -v wslview >/dev/null 2>&1; then
+            wslview "$url" >/dev/null 2>&1 || true
+        elif command -v xdg-open >/dev/null 2>&1; then
+            xdg-open "$url" >/dev/null 2>&1 || true
+        fi
+        ;;
+
+    ui)
+        port="$(
+            awk -F= '
+                $1 == "MGAI_PORT" {
+                    gsub(/"/, "", $2)
+                    print $2
+                }
+            ' .env 2>/dev/null \
+            | tail -n 1
+        )"
+
+        port="${port:-8000}"
+        url="http://127.0.0.1:${port}/ui/"
+
+        echo
+        echo "Multi-GPU AI Orchestrator Web UI:"
+        echo "  ${url}"
+        echo
+
+        if command -v wslview >/dev/null 2>&1; then
+            wslview "$url" >/dev/null 2>&1 || true
+        elif command -v xdg-open >/dev/null 2>&1; then
+            xdg-open "$url" >/dev/null 2>&1 || true
+        fi
+        ;;
+
+    gpu-inventory)
+        curl -fsS \
+            "http://127.0.0.1:8000/api/v1/launch/inventory" \
+            | python3 -m json.tool
+        ;;
+
+    plan-model)
+        model_id="${2:-}"
+        goal="${3:-balanced}"
+        policy="${4:-replace}"
+
+        if [[ -z "$model_id" ]]; then
+            echo "Usage: ./mgai plan-model MODEL_ID [balanced|capacity|throughput] [replace|fail|coexist]"
+            exit 1
+        fi
+
+        curl -fsS \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -d "{\"model_id\":\"${model_id}\",\"goal\":\"${goal}\",\"conflict_policy\":\"${policy}\"}" \
+            "http://127.0.0.1:8000/api/v1/launch/plan" \
+            | python3 -m json.tool
+        ;;
+
+    launch-model)
+        model_id="${2:-}"
+        goal="${3:-balanced}"
+        policy="${4:-replace}"
+
+        if [[ -z "$model_id" ]]; then
+            echo "Usage: ./mgai launch-model MODEL_ID [balanced|capacity|throughput] [replace|fail|coexist]"
+            exit 1
+        fi
+
+        curl -fsS \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -d "{\"model_id\":\"${model_id}\",\"goal\":\"${goal}\",\"conflict_policy\":\"${policy}\"}" \
+            "http://127.0.0.1:8000/api/v1/launch" \
+            | python3 -m json.tool
+        ;;
+
+    scan-models)
+        port="$(
+            awk -F= '
+                $1 == "MGAI_PORT" {
+                    print $2
+                }
+            ' .env 2>/dev/null             | tail -n 1
+        )"
+
+        port="${port:-8000}"
+
+        curl -fsS             -X POST             -H "Content-Type: application/json"             -d '{}'             "http://127.0.0.1:${port}/api/v1/models/scan"             | python3 -m json.tool
+        ;;
+
+    models)
+        port="$(
+            awk -F= '
+                $1 == "MGAI_PORT" {
+                    print $2
+                }
+            ' .env 2>/dev/null             | tail -n 1
+        )"
+
+        port="${port:-8000}"
+
+        curl -fsS             "http://127.0.0.1:${port}/api/v1/models"             | python3 -m json.tool
+        ;;
+
+    model)
+        model_id="${2:-}"
+
+        if [[ -z "$model_id" ]]; then
+            echo "Usage: ./mgai model MODEL_ID"
+            exit 1
+        fi
+
+        port="$(
+            awk -F= '
+                $1 == "MGAI_PORT" {
+                    print $2
+                }
+            ' .env 2>/dev/null             | tail -n 1
+        )"
+
+        port="${port:-8000}"
+
+        curl -fsS             "http://127.0.0.1:${port}/api/v1/models/${model_id}"             | python3 -m json.tool
+        ;;
+
+    reconcile)
+        port="$(
+            awk -F= '
+                $1 == "MGAI_PORT" {
+                    print $2
+                }
+            ' .env 2>/dev/null             | tail -n 1
+        )"
+
+        port="${port:-8000}"
+
+        curl -fsS             -X POST             "http://127.0.0.1:${port}/api/v1/runtime-reconciliation/run"             | python3 -m json.tool
+        ;;
+
+    validate)
+        compose exec -T control-plane python -c '
+from backend.main import app
+
+paths = set(
+    app.openapi().get("paths", {})
+)
+
+required = {
+    "/health",
+    "/api/v1/runtime-instances",
+    "/api/v1/compatibility",
+    "/v1/models",
+    "/v1/chat/completions",
+}
+
+missing = required - paths
+
+if missing:
+    raise RuntimeError(
+        "Missing routes: "
+        + ", ".join(sorted(missing))
+    )
+
+print("Application routes are valid")
+print("Registered OpenAPI paths:", len(paths))
+'
+        ;;
+
+    openapi)
+        show_connections
+        ;;
+
+    help|*)
+        cat <<'EOF'
+Usage: ./mgai COMMAND
+
+Commands:
+  install   Build and start the appliance
+  start     Start existing appliance
+  stop      Stop without deleting
+  down      Stop and remove control-plane container
+  restart   Restart the control plane
+  update    Rebuild and apply updates
+  status    Show status and connection URLs
+  logs      Follow control-plane logs
+  test      Test health and compatibility routes
+  validate  Validate application routes
+  reconcile Reconcile managed runtime state
+  e2e-fresh-launch       Run fresh model provisioning E2E\n  chat                   Open the streaming Chat Playground
+  ui                     Open the management Web UI
+  gpu-inventory          Show planner GPU inventory
+  plan-model ID [GOAL]   Dry-run a registry model launch
+  launch-model ID [GOAL] Plan and launch/reuse a model
+  scan-models Scan configured model folders
+  models      List registered local models
+  model ID    Show one registered model
+  doctor    Check Docker, Compose and NVIDIA
+  shell     Open a shell inside the appliance
+  openapi   Show API connection information
+EOF
+        ;;
+esac
